@@ -1,0 +1,64 @@
+---
+- name: Run the scheduler simulation on Ubuntu
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for Ubuntu's first boot to finish
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+
+    - name: Install Docker from Ubuntu
+      ansible.builtin.apt:
+        name: docker.io
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Start Docker and enable it at boot
+      ansible.builtin.service:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: Create a clean build directory
+      ansible.builtin.tempfile:
+        state: directory
+      register: context
+
+    - name: Build from the current source tree
+      block:
+        - name: Upload only the build inputs
+          ansible.builtin.copy:
+            src: "{{ playbook_dir }}/../../{{ item }}"
+            dest: "{{ context.path }}/"
+          loop:
+            - Dockerfile
+            - .dockerignore
+            - CMakeLists.txt
+            - src
+            - include
+
+        - name: Build the image for the EC2 CPU
+          ansible.builtin.command: docker build -t scheduler:lab .
+          args:
+            chdir: "{{ context.path }}"
+      always:
+        - name: Remove the temporary source directory
+          ansible.builtin.file:
+            path: "{{ context.path }}"
+            state: absent
+
+    - name: Run one simulation
+      ansible.builtin.command: docker run --rm --network none scheduler:lab
+      register: simulation
+      changed_when: false
+
+    - name: Show the scheduling decisions
+      ansible.builtin.debug:
+        var: simulation.stdout_lines
+
+    - name: Check the current six-job example
+      ansible.builtin.assert:
+        that:
+          - "simulation.stdout_lines | last == 'Accepted assignments: 4'"
