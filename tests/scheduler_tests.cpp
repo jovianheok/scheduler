@@ -1,4 +1,5 @@
 #include "scheduler.hpp"
+#include "manual_clock.hpp"
 
 #include <cassert>
 #include <iostream>
@@ -25,7 +26,7 @@ void test_rejection_preserves_worker() {
     };
 
     for (Job& job : jobs) {
-        try_assign(job, worker, assignments);
+        try_assign(job, worker, assignments, 0);
         assert(job.state == JobState::Rejected);
         assert(worker.available_ms == 15);
         assert(assignments.empty());
@@ -41,7 +42,7 @@ void test_successful_assignment() {
         .id = 200, .arrival_ms = 7, .duration_ms = 5, .deadline_ms = 12
     };
 
-    try_assign(job, worker, assignments);
+    try_assign(job, worker, assignments, 0);
     assert(job.state == JobState::Scheduled);
 
     assert(worker.available_ms == 12);
@@ -65,12 +66,12 @@ void test_repeated_assignment() {
         .deadline_ms = 20
     };
 
-    try_assign(job, worker, assignments);
+    try_assign(job, worker, assignments, 0);
     assert(job.state == JobState::Scheduled);
     assert(assignments.size() == 1);
     assert(worker.available_ms == 5);
 
-    try_assign(job, worker, assignments);
+    try_assign(job, worker, assignments, 0);
     assert(job.state == JobState::Scheduled);
     assert(assignments.size() == 1);
     assert(worker.available_ms == 5);
@@ -88,8 +89,8 @@ void test_sequential_assignments() {
         .id = 202,.arrival_ms = 2,.duration_ms = 3,.deadline_ms = 10
     };
 
-    try_assign(first, worker, assignments);
-    try_assign(second, worker, assignments);
+    try_assign(first, worker, assignments, 0);
+    try_assign(second, worker, assignments, 0);
 
     assert(first.state == JobState::Scheduled);
     assert(second.state == JobState::Scheduled);
@@ -105,12 +106,54 @@ void test_sequential_assignments() {
     assert(worker.available_ms == 8);
 }
 
+void test_manual_clock() {
+    ManualClock clock {};
+    assert(clock.now_ms() == 0);
+
+    const bool advanced = clock.advance_to(7);
+    assert(advanced);
+    assert(clock.now_ms() == 7);
+
+    const bool moved_backward = clock.advance_to(6);
+    assert(!moved_backward);
+    assert(clock.now_ms() == 7);
+
+    const bool stayed = clock.advance_to(7);
+    assert(stayed);
+    assert(clock.now_ms() == 7);
+}
+
+void test_assignment_respects_current_time() {
+    Worker worker{.id = 1, .available_ms = 4};
+    std::vector<Assignment> assignments;
+
+    Job first{
+        .id = 400, .arrival_ms = 7, .duration_ms = 5, .deadline_ms = 14
+    };
+    try_assign(first, worker, assignments, 10);
+    assert(assignments.empty());
+    assert(worker.available_ms == 4);
+    assert(first.state == JobState::Rejected);
+
+    Job second{
+        .id = 401, .arrival_ms = 7, .duration_ms = 5, .deadline_ms = 20
+    };
+    try_assign(second, worker, assignments, 10);
+    assert(assignments.size() == 1);
+    assert(assignments[0].start_ms == 10);
+    assert(assignments[0].finish_ms == 15);
+    assert(worker.available_ms == 15);
+    assert(second.state == JobState::Scheduled);
+}
+
 int main() {
     test_can_finish();
     test_rejection_preserves_worker();
     test_successful_assignment();
     test_repeated_assignment();
     test_sequential_assignments();
+    test_manual_clock();
+    test_assignment_respects_current_time();
 
     std::cout << "All tests passed\n";
     return 0;
