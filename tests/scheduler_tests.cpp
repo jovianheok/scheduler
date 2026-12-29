@@ -1,5 +1,7 @@
 #include "scheduler.hpp"
 #include "manual_clock.hpp"
+#include "event.hpp"
+#include "executor.hpp"
 
 #include <cassert>
 #include <iostream>
@@ -146,6 +148,40 @@ void test_assignment_respects_current_time() {
     assert(second.state == JobState::Scheduled);
 }
 
+void test_execution_lifecycle() {
+    Worker worker{.id = 1, .available_ms = 0};
+    std::vector<Assignment> assignments;
+    std::vector<Event> events;
+
+    Job job{
+        .id = 500,
+        .arrival_ms = 7,
+        .duration_ms = 5,
+        .deadline_ms = 12
+    };
+
+    try_assign(job, worker, assignments, 0);
+    assert(assignments.size() == 1);
+
+    const Assignment& assignment = assignments.front();
+
+    advance_job(job, assignment, 6, events);
+    assert(job.state == JobState::Scheduled);
+    assert(events.empty());
+
+    advance_job(job, assignment, 7, events);
+    assert(job.state == JobState::Running);
+    assert(events.size() == 1);
+    assert(events[0].type == EventType::Started);
+    assert(events[0].time_ms == 7);
+
+    advance_job(job, assignment, 12, events);
+    assert(job.state == JobState::Completed);
+    assert(events.size() == 2);
+    assert(events[1].type == EventType::Completed);
+    assert(events[1].time_ms == 12);
+}
+
 int main() {
     test_can_finish();
     test_rejection_preserves_worker();
@@ -154,6 +190,7 @@ int main() {
     test_sequential_assignments();
     test_manual_clock();
     test_assignment_respects_current_time();
+    test_execution_lifecycle();
 
     std::cout << "All tests passed\n";
     return 0;
