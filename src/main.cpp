@@ -6,6 +6,7 @@
 #include "worker.hpp"
 #include "assignment.hpp"
 #include "scheduler.hpp"
+#include "manual_clock.hpp"
 
 
 int main() {
@@ -21,10 +22,11 @@ int main() {
         {.id = 6, .arrival_ms = 10, .duration_ms = 1, .deadline_ms = 20}
     };
 
+    ManualClock clock{};
     std::cout << "Simulation time: 0ms\n";
 
     for (Job& job : jobs) {
-        try_assign(job, worker, assignments);
+        try_assign(job, worker, assignments, clock.now_ms());
     }
     
     std::cout << "Accepted assignments: "

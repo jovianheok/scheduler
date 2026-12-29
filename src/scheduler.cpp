@@ -7,7 +7,8 @@ bool can_finish(const Job& job, int start_ms) {
     return start_ms >= job.arrival_ms && start_ms + job.duration_ms <= job.deadline_ms;
 }
 
-void try_assign(Job& job, Worker& worker, std::vector<Assignment>& assignments) {
+void try_assign(Job& job, Worker& worker, 
+    std::vector<Assignment>& assignments, int now_ms) {
     if (job.state != JobState::Queued) {
         std::cout << "Job " << job.id
                 << " skipped: job is not queued\n";
@@ -21,7 +22,7 @@ void try_assign(Job& job, Worker& worker, std::vector<Assignment>& assignments) 
         return;
     }
 
-    const int start_ms = std::max(worker.available_ms, job.arrival_ms);
+    const int start_ms = std::max({worker.available_ms, job.arrival_ms, now_ms});
 
     if (can_finish(job, start_ms)) {
         const Assignment assignment{
