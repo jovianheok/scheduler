@@ -1,15 +1,43 @@
-FROM debian:bookworm-slim AS build
-RUN apt-get update && apt-get install -y --no-install-recommends cmake g++ make \
+# Stage 1 — Build and test
+FROM debian:bookworm-slim AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    g++ \
+    cmake \
+    make \
     && rm -rf /var/lib/apt/lists/*
-WORKDIR /project
-COPY CMakeLists.txt ./
+
+WORKDIR /app
+
+COPY CMakeLists.txt .
 COPY include/ include/
 COPY src/ src/
-RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+COPY tests/ tests/
 
-FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 \
+# Run automated tests with assertions enabled
+RUN cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug
+RUN cmake --build build-debug --target scheduler_tests
+RUN ctest --test-dir build-debug --output-on-failure
+
+# Compile optimized application
+RUN cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+RUN cmake --build build-release --target scheduler
+
+
+# Stage 2 — Runtime
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libstdc++6 \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=build /project/build/scheduler /usr/local/bin/scheduler
-USER 65534:65534
-ENTRYPOINT ["/usr/local/bin/scheduler"]
+
+RUN groupadd --system scheduler && \
+    useradd --system --gid scheduler --no-create-home scheduler
+
+WORKDIR /app
+
+COPY --from=builder /app/build-release/scheduler ./scheduler
+
+USER scheduler
+
+ENTRYPOINT ["./scheduler"]
