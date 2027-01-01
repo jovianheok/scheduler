@@ -7,6 +7,7 @@
 #include "assignment.hpp"
 #include "scheduler.hpp"
 #include "manual_clock.hpp"
+#include "executor.hpp"
 
 
 int main() {
@@ -39,6 +40,31 @@ int main() {
               << " -> worker " << assignment.worker_id
               << ": [" << assignment.start_ms
               << ", " << assignment.finish_ms << ") ms\n";
+    }
+
+    std::vector<Event> events;
+
+    if (!clock.advance_to(20)) {
+        std::cout << "Cannot move time backward\n";
+        return 1;
+    }
+
+    advance_jobs(jobs, assignments, clock.now_ms(), events);
+
+    std::cout << "Simulation time: " << clock.now_ms() << " ms\n";
+    std::cout << "Execution events: " << events.size() << '\n';
+
+    for (const Event& event : events) {
+        std::cout << "Time " << event.time_ms
+                << " ms: job " << event.job_id;
+
+        if (event.type == EventType::Started) {
+            std::cout << " started";
+        } else {
+            std::cout << " completed";
+        }
+
+        std::cout << " on worker " << event.worker_id << '\n';
     }
     return 0;
 

@@ -22,3 +22,15 @@ void advance_job(Job& job, const Assignment& assignment,
             });
         }
     }
+
+void advance_jobs(std::vector<Job>& jobs, const std::vector<Assignment>& assignments,
+    int now_ms, std::vector<Event>& events) {
+        for (const Assignment& assignment : assignments) {
+            for (Job& job : jobs) {
+                if (job.id == assignment.job_id) {
+                    advance_job(job, assignment, now_ms, events);
+                    break;
+                }
+            }
+        }
+    }

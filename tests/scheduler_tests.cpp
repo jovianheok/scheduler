@@ -182,6 +182,33 @@ void test_execution_lifecycle() {
     assert(events[1].time_ms == 12);
 }
 
+void test_execution_time_jump() {
+    Worker worker{.id = 1, .available_ms = 0};
+    std::vector<Assignment> assignments;
+    std::vector<Event> events;
+
+    Job job{
+        .id = 501,
+        .arrival_ms = 7,
+        .duration_ms = 5,
+        .deadline_ms = 12
+    };
+
+    try_assign(job, worker, assignments, 0);
+    assert(assignments.size() == 1);
+
+    advance_job(job, assignments.front(), 20, events);
+
+    assert(job.state == JobState::Completed);
+    assert(events.size() == 2);
+
+    assert(events[0].type == EventType::Started);
+    assert(events[0].time_ms == 7);
+
+    assert(events[1].type == EventType::Completed);
+    assert(events[1].time_ms == 12);
+}
+
 int main() {
     test_can_finish();
     test_rejection_preserves_worker();
@@ -191,6 +218,7 @@ int main() {
     test_manual_clock();
     test_assignment_respects_current_time();
     test_execution_lifecycle();
+    test_execution_time_jump();
 
     std::cout << "All tests passed\n";
     return 0;
