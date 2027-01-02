@@ -1,5 +1,4 @@
 #include "scheduler.hpp"
-#include "scheduler_state.hpp"
 
 #include <algorithm>
 #include <iostream>
@@ -8,8 +7,7 @@ bool can_finish(const Job& job, int start_ms) {
     return start_ms >= job.arrival_ms && start_ms + job.duration_ms <= job.deadline_ms;
 }
 
-void try_assign(Job& job, Worker& worker, 
-    std::vector<Assignment>& assignments, int now_ms) {
+void Scheduler::try_assign(Job& job, Worker& worker, int now_ms) {
     if (job.state != JobState::Queued) {
         std::cout << "Job " << job.id
                 << " skipped: job is not queued\n";
@@ -34,7 +32,7 @@ void try_assign(Job& job, Worker& worker,
         };
         job.state = JobState::Scheduled;
 
-        assignments.push_back(assignment);
+        assignments_.push_back(assignment);
         worker.available_ms = assignment.finish_ms;
 
         std::cout << "Worker " << assignment.worker_id
@@ -45,4 +43,29 @@ void try_assign(Job& job, Worker& worker,
         job.state = JobState::Rejected;
         std::cout << "Job " << job.id << " rejected\n";
     }
+}
+
+bool Scheduler::submit(Job job) {
+    if (job_index_.contains(job.id)) {
+        return false;
+    }
+
+    const std::size_t index = jobs_.size();
+    jobs_.push_back(job);
+    job_index_.emplace(job.id, index);
+    return true;
+}
+
+Job* Scheduler::find_job(int id) {
+    const auto it = job_index_.find(id);
+
+    if (it == job_index_.end()) {
+        return nullptr;
+    }
+
+    return &jobs_[it->second];
+}
+
+const std::vector<Assignment>& Scheduler::assignments() const {
+    return assignments_;
 }

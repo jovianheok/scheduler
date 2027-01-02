@@ -6,15 +6,14 @@
 #include "worker.hpp"
 #include "assignment.hpp"
 #include "scheduler.hpp"
-#include "manual_clock.hpp"
-#include "executor.hpp"
+#include "simulator.hpp"
 
 
 int main() {
+    Scheduler scheduler;
     Worker worker{.id = 1, .available_ms = 4};
-    std::vector<Assignment> assignments;
 
-    std::vector<Job> jobs{
+    const std::vector<Job> jobs{
         {.id = 1, .arrival_ms = 7, .duration_ms = 5, .deadline_ms = 12},
         {.id = 2, .arrival_ms = 8, .duration_ms = 3, .deadline_ms = 16},
         {.id = 3, .arrival_ms = 9, .duration_ms = 2, .deadline_ms = 16},
@@ -23,13 +22,23 @@ int main() {
         {.id = 6, .arrival_ms = 10, .duration_ms = 1, .deadline_ms = 20}
     };
 
-    ManualClock clock{};
+    Simulator simulator;
     std::cout << "Simulation time: 0ms\n";
 
-    for (Job& job : jobs) {
-        try_assign(job, worker, assignments, clock.now_ms());
+    for (const Job& job : jobs) {
+        if (!scheduler.submit(job)) {
+            std::cout << "Duplicate job ID: " << job.id << '\n';
+            return 1;
+        }
     }
-    
+
+    for (const Job& input : jobs) {
+        Job* job = scheduler.find_job(input.id);
+        scheduler.try_assign(*job, worker, simulator.now_ms());
+    }
+
+    std::vector<Assignment> assignments = scheduler.assignments();
+
     std::cout << "Accepted assignments: "
           << assignments.size() << '\n';
     
@@ -42,19 +51,15 @@ int main() {
               << ", " << assignment.finish_ms << ") ms\n";
     }
 
-    std::vector<Event> events;
-
-    if (!clock.advance_to(20)) {
+    if (!simulator.advance_to(20, scheduler, assignments)) {
         std::cout << "Cannot move time backward\n";
         return 1;
     }
 
-    advance_jobs(jobs, assignments, clock.now_ms(), events);
+    std::cout << "Simulation time: " << simulator.now_ms() << " ms\n";
+    std::cout << "Execution events: " << simulator.events().size() << '\n';
 
-    std::cout << "Simulation time: " << clock.now_ms() << " ms\n";
-    std::cout << "Execution events: " << events.size() << '\n';
-
-    for (const Event& event : events) {
+    for (const Event& event : simulator.events()) {
         std::cout << "Time " << event.time_ms
                 << " ms: job " << event.job_id;
 
