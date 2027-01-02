@@ -1,4 +1,5 @@
 #include "scheduler.hpp"
+#include "scheduler_state.hpp"
 
 #include <algorithm>
 #include <iostream>

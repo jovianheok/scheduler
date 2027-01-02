@@ -10,3 +10,4 @@
 *.tfplan
 crash.log
 *.pem
+.vscode

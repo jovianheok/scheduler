@@ -2,6 +2,7 @@
 #include "manual_clock.hpp"
 #include "event.hpp"
 #include "executor.hpp"
+#include "scheduler_state.hpp"
 
 #include <cassert>
 #include <iostream>
@@ -15,6 +16,8 @@ void test_can_finish() {
     assert(can_finish(job, 3));   // Finishes at 8
     assert(can_finish(job, 5));   // Finishes exactly at deadline
     assert(!can_finish(job, 6));  // Finishes too late
+
+    std::cout << "TEST_CAN_FINISH PASSED!" << '\n' << '\n';
 }
 
 void test_rejection_preserves_worker() {
@@ -34,6 +37,7 @@ void test_rejection_preserves_worker() {
         assert(assignments.empty());
     }
 
+    std::cout << "TEST_REJECTION_PRESERVES_WORKER PASSED!" << '\n' << '\n';
 }
 
 void test_successful_assignment() {
@@ -55,6 +59,8 @@ void test_successful_assignment() {
     assert(assignment.worker_id == 1);
     assert(assignment.start_ms == 7);
     assert(assignment.finish_ms == 12);
+
+    std::cout << "TEST_SUCCESSFUL_ASSIGNMENT PASSED!" << '\n' << '\n';
 }
 
 void test_repeated_assignment() {
@@ -77,6 +83,8 @@ void test_repeated_assignment() {
     assert(job.state == JobState::Scheduled);
     assert(assignments.size() == 1);
     assert(worker.available_ms == 5);
+
+    std::cout << "TEST_REPEATED_ASSIGNMENT PASSED!" << '\n' << '\n';
 }
 
 void test_sequential_assignments() {
@@ -106,6 +114,8 @@ void test_sequential_assignments() {
     assert(assignments[1].finish_ms == 8);
 
     assert(worker.available_ms == 8);
+
+    std::cout << "TEST_SEQUENTIAL_ASSIGNMENTS PASSED!" << '\n' << '\n';
 }
 
 void test_manual_clock() {
@@ -123,6 +133,8 @@ void test_manual_clock() {
     const bool stayed = clock.advance_to(7);
     assert(stayed);
     assert(clock.now_ms() == 7);
+
+    std::cout << "TEST_MANUAL_CLOCK PASSED!" << '\n' << '\n';
 }
 
 void test_assignment_respects_current_time() {
@@ -146,6 +158,8 @@ void test_assignment_respects_current_time() {
     assert(assignments[0].finish_ms == 15);
     assert(worker.available_ms == 15);
     assert(second.state == JobState::Scheduled);
+
+    std::cout << "TEST_ASSIGNMENT_RESPECTS_CURRENT_TIME PASSED!" << '\n' << '\n';
 }
 
 void test_execution_lifecycle() {
@@ -180,6 +194,8 @@ void test_execution_lifecycle() {
     assert(events.size() == 2);
     assert(events[1].type == EventType::Completed);
     assert(events[1].time_ms == 12);
+
+    std::cout << "TEST_EXECUTION_LIFECYCLE PASSED!" << '\n' << '\n';
 }
 
 void test_execution_time_jump() {
@@ -207,6 +223,63 @@ void test_execution_time_jump() {
 
     assert(events[1].type == EventType::Completed);
     assert(events[1].time_ms == 12);
+
+    std::cout << "TEST_EXECUTION_TIME_JUMP" << '\n' << '\n';
+}
+
+void test_submit_and_find_job() {
+    SchedulerState state;
+
+    const Job job{
+        .id = 600,
+        .arrival_ms = 0,
+        .duration_ms = 5,
+        .deadline_ms = 10
+    };
+
+    const bool submitted = state.submit(job);
+    assert(submitted);
+
+    Job* stored = state.find_job(600);
+    assert(stored != nullptr);
+    assert(stored->id == 600);
+    assert(stored->duration_ms == 5);
+    assert(stored->state == JobState::Queued);
+
+    assert(state.find_job(999) == nullptr);
+
+    std::cout << "TEST_SUBMIT_AND_FIND_JOB PASSED!" << '\n' << '\n';
+}
+
+void test_duplicate_job_id() {
+    SchedulerState state;
+
+    const Job original{
+        .id = 601,
+        .arrival_ms = 0,
+        .duration_ms = 5,
+        .deadline_ms = 10
+    };
+
+    const Job duplicate{
+        .id = 601,
+        .arrival_ms = 0,
+        .duration_ms = 9,
+        .deadline_ms = 20
+    };
+
+    const bool first_submitted = state.submit(original);
+    const bool duplicate_submitted = state.submit(duplicate);
+
+    assert(first_submitted);
+    assert(!duplicate_submitted);
+
+    const Job* stored = state.find_job(601);
+    assert(stored != nullptr);
+    assert(stored->duration_ms == 5);
+    assert(stored->deadline_ms == 10);
+
+    std::cout << "TEST_DUPLICATE_JOB_ID PASSED!" << '\n' << '\n';
 }
 
 int main() {
@@ -219,6 +292,8 @@ int main() {
     test_assignment_respects_current_time();
     test_execution_lifecycle();
     test_execution_time_jump();
+    test_submit_and_find_job();
+    test_duplicate_job_id();
 
     std::cout << "All tests passed\n";
     return 0;
